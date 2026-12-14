@@ -285,6 +285,14 @@ RECEIVED → CANCELED
 
 ---
 
+### TC-28: API — Status Changes Follow the Order Flow
+- **Scenario**: The API only allows the status changes in the Order Status Flow
+- **Steps**: Create an order and move it to a start status with allowed changes, then PUT `/api/orders/:id` with a change that isn't in the flow: `DELIVERED` → `RECEIVED`, `CANCELED` → `RECEIVED`, `DELIVERING` → `RECEIVED`, and `RECEIVED` → `DELIVERED` (skipping `DELIVERING`)
+- **Expected**: The request is rejected (an error status with `success: false`) and the order keeps its status
+- **Note**: ❌ This currently fails, because every change is accepted (see Known Issues)
+
+---
+
 ## Known Issues
 
 These were found while exploring the live site on 2026-12-14. Tests for them are expected to fail until they are fixed.
@@ -294,7 +302,7 @@ These were found while exploring the live site on 2026-12-14. Tests for them are
 | D-01 | High     | Stored XSS: the customer name is put into the page as raw HTML, so a script typed as a name runs | TC-25 |
 | D-02 | Medium   | Double-clicking "Place Order" creates two orders                                                 | TC-26 |
 | D-03 | Medium   | The API accepts pizzas that aren't on the menu and fractional quantities (for example 1.5)       | —     |
-| D-04 | Medium   | The API allows any status change, for example `DELIVERED` → `RECEIVED`                           | —     |
+| D-04 | Medium   | The API allows any status change, for example `DELIVERED` → `RECEIVED`                           | TC-28 |
 | D-05 | Medium   | `/api/admin` accepts a self-made token: anyone can base64-encode `{"role":"admin"}`              | —     |
 | D-06 | Low      | The theme toggle does nothing on `/protected.html` when the user is logged out                   | —     |
 
@@ -306,7 +314,7 @@ These were found while exploring the live site on 2026-12-14. Tests for them are
 |----------|-----------------------------------------------------|
 | Critical | TC-07, TC-09, TC-12, TC-13, TC-14, TC-21, TC-25     |
 | High     | TC-01, TC-02, TC-05, TC-06, TC-10, TC-22, TC-23     |
-| Medium   | TC-03, TC-04, TC-08, TC-11, TC-15, TC-24, TC-26     |
+| Medium   | TC-03, TC-04, TC-08, TC-11, TC-15, TC-24, TC-26, TC-28 |
 | Low      | TC-16, TC-17, TC-18, TC-19, TC-20, TC-27            |
 
 ---
@@ -328,13 +336,5 @@ tests/
 ├── theme.spec.ts             # TC-16, TC-17, TC-18: toggle, kept after reload
 ├── auth.spec.ts              # TC-21, TC-22, TC-23: login, invalid login, protected page, logout
 ├── security.spec.ts          # TC-25: XSS in the customer name
-└── api.spec.ts               # TC-19, TC-20, TC-24: direct API checks (no UI)
+└── api.spec.ts               # TC-19, TC-20, TC-24, TC-28: direct API checks (no UI)
 ```
-
-**Notes:**
-- `pages/PizzaPage.ts`: one Page Object for the whole main page (it is a single page), so the locators aren't repeated across spec files
-- `api.spec.ts`: uses Playwright's `request` fixture directly, with no browser needed
-- Each spec file covers one feature area, so you can run just that area (for example `npx playwright test cart`)
-- Tests that change an order's status should create their own order first and should not change the seeded orders `order-001` to `order-003`. The server keeps its data in memory between tests, so a change made by one test would affect the others.
-- Set `baseURL: 'http://localhost:3000'` in `playwright.config.ts` so tests can call `page.goto('/')`
-- `example.spec.ts` can be deleted: it opens playwright.dev and isn't relevant to this project

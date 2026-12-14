@@ -133,3 +133,39 @@ test.describe('TC-24: API authentication @medium', () => {
     });
   });
 });
+
+test.describe('TC-28: API only allows status changes in the order flow @medium', () => {
+  // Allowed flow: RECEIVED → DELIVERING → DELIVERED, and RECEIVED → CANCELED.
+  // `setup` is the list of allowed changes that brings a new order to the start status.
+  const cases: { from: string; to: string; setup: string[] }[] = [
+    { from: 'DELIVERED', to: 'RECEIVED', setup: ['DELIVERING', 'DELIVERED'] },
+    { from: 'CANCELED', to: 'RECEIVED', setup: ['CANCELED'] },
+    { from: 'DELIVERING', to: 'RECEIVED', setup: ['DELIVERING'] },
+    { from: 'RECEIVED', to: 'DELIVERED', setup: [] },
+  ];
+
+  for (const { from, to, setup } of cases) {
+    test(`PUT /api/orders/:id from ${from} to ${to} is rejected`, async ({ request }) => {
+      // Known defect D-04: the API accepts any valid status, whatever the current one is.
+      // test.fail() keeps the suite green while the bug exists; once it's fixed,
+      // this test will be reported as "unexpectedly passed" — then remove this line.
+      test.fail(true, 'Known defect D-04: the API allows any status change');
+
+      const orderId = await createOrder(request);
+      for (const status of setup) {
+        const step = await request.put(`/api/orders/${orderId}`, { data: { status } });
+        expect(step.status(), `setup change to ${status}`).toBe(200);
+      }
+
+      const response = await request.put(`/api/orders/${orderId}`, { data: { status: to } });
+
+      // The plan doesn't fix an error code for this, so accept any error response
+      expect(response.ok(), `${from} → ${to} should be rejected`).toBe(false);
+      expect((await response.json()).success).toBe(false);
+
+      // The order keeps its status
+      const check = await request.get(`/api/orders/${orderId}`);
+      expect((await check.json()).data.status).toBe(from);
+    });
+  }
+});
